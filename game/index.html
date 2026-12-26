@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>知夏的雪夜村庄 · Zhixia's Snowy-Night Village</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b1626;font-family:Georgia,'Times New Roman',serif;color:#f4ecd8}
+  #wrap{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .hud{position:absolute;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+  #topbar{top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  #title{font-size:22px;letter-spacing:.06em;color:#fff7e0}
+  #title small{display:block;font-size:12px;letter-spacing:.22em;color:#a9c6e8;margin-top:3px;text-transform:uppercase}
+  #stats{display:flex;gap:10px}
+  .pill{background:rgba(10,22,40,.72);border:1px solid rgba(255,214,140,.45);border-radius:999px;padding:8px 16px;font-size:17px;color:#ffe9b8;backdrop-filter:blur(3px)}
+  #hint{bottom:16px;left:50%;transform:translateX(-50%);font-size:14px;color:#d8e6f7;background:rgba(10,22,40,.6);padding:7px 16px;border-radius:999px;border:1px solid rgba(169,198,232,.35);white-space:nowrap}
+  #toast{top:84px;left:50%;transform:translateX(-50%);font-size:19px;color:#ffe9b8;background:rgba(46,32,8,.78);border:1px solid rgba(255,214,140,.6);padding:10px 22px;border-radius:14px;opacity:0;transition:opacity .35s;white-space:nowrap}
+  #dialogue{position:absolute;left:50%;transform:translateX(-50%);bottom:56px;width:min(680px,92vw);background:rgba(12,24,44,.92);border:1px solid rgba(255,214,140,.55);border-radius:18px;padding:16px 20px 14px;display:none;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+  #dname{color:#ffd68c;font-size:15px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  #dtext{font-size:19px;line-height:1.5;color:#fdf6e3}
+  #dnext{margin-top:8px;font-size:13px;color:#a9c6e8;text-align:right}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 38%,rgba(20,42,76,.55),rgba(5,12,24,.88) 78%);padding:24px}
+  .overlay h1{font-size:clamp(34px,6vw,58px);color:#fff7e0;letter-spacing:.05em;text-shadow:0 4px 26px rgba(0,0,0,.8)}
+  .overlay h2{font-size:clamp(14px,2vw,18px);letter-spacing:.34em;color:#a9c6e8;text-transform:uppercase;margin:10px 0 20px;font-weight:normal}
+  .overlay p{max-width:620px;font-size:17px;line-height:1.65;color:#e9eef8;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+  .btn{pointer-events:auto;cursor:pointer;margin-top:26px;background:linear-gradient(180deg,#ffd68c,#e8a94e);color:#3a2405;border:none;border-radius:999px;padding:15px 44px;font-size:19px;font-family:inherit;letter-spacing:.08em;box-shadow:0 8px 28px rgba(232,169,78,.4)}
+  .btn:hover{filter:brightness(1.07)}
+  .keys{margin-top:18px;font-size:14px;color:#b9cee9;line-height:1.9}
+  .keys b{color:#ffe9b8;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-bottom-width:2px;border-radius:6px;padding:1px 8px;font-family:inherit}
+  #win{display:none}
+  #joy{position:absolute;left:26px;bottom:74px;width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.07);display:none;touch-action:none}
+  #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,233,184,.85)}
+  #talkBtn{position:absolute;right:30px;bottom:92px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(255,214,140,.7);background:rgba(46,32,8,.65);color:#ffe9b8;font-size:16px;font-family:inherit;display:none}
+  #quest{top:86px;left:16px;background:rgba(10,22,40,.72);border:1px solid rgba(169,198,232,.4);border-radius:14px;padding:11px 15px;font-size:14.5px;line-height:1.75;color:#e9eef8;backdrop-filter:blur(3px)}
+  #quest b{color:#ffd68c;letter-spacing:.12em;font-size:12.5px;text-transform:uppercase}
+  #quest .done{color:#9fd8a8;text-decoration:line-through}
+  #compass{top:86px;right:16px;text-align:center;background:rgba(10,22,40,.72);border:1px solid rgba(255,214,140,.45);border-radius:14px;padding:8px 14px;font-size:14px;color:#ffe9b8}
+  #compassArrow{display:inline-block;font-size:21px;transition:transform .18s linear}
+  @media (pointer:coarse){#joy,#talkBtn{display:block}#hint{display:none}#quest{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="topbar">
+    <div id="title">知夏的雪夜村庄<small>Zhixia's Snowy-Night Village</small></div>
+    <div id="stats">
+      <div class="pill" id="bellPill">🔔 0 / 12</div>
+      <div class="pill" id="timePill">⏱ 0:00</div>
+    </div>
+  </div>
+  <div class="hud" id="toast"></div>
+  <div class="hud" id="quest"><b>❄ Tonight's errands</b><div id="qBells">🔔 Silver bells — 0 / 12</div><div id="qMeet">💬 Villagers met — 0 / 5</div><div id="qEast">🌉 Cross the bridge to the east bank</div></div>
+  <div class="hud" id="compass"><span id="compassArrow">➤</span><div id="compassText">nearest bell</div></div>
+  <div id="dialogue"><div id="dname"></div><div id="dtext"></div><div id="dnext">E / tap ▶</div></div>
+  <div class="hud" id="hint">WASD / arrows — walk &nbsp;·&nbsp; Shift — run &nbsp;·&nbsp; E — talk</div>
+  <div id="joy"><div id="knob"></div></div>
+  <button id="talkBtn">Talk</button>
+  <div class="overlay" id="start">
+    <h1>知夏的雪夜村庄</h1>
+    <h2>Zhixia's Snowy-Night Village</h2>
+    <p>Snow has sealed the mountain road, and the twelve silver bells that
+    light the village home have scattered across the rooftops, the frozen
+    river and the pine woods. Walk the whole village as Zhixia, talk to
+    everyone still awake, and bring every bell back before the night deepens.</p>
+    <button class="btn" id="startBtn">🔔 &nbsp;Step into the snow</button>
+    <div class="keys"><b>W</b><b>A</b><b>S</b><b>D</b> / arrows walk · <b>Shift</b> run · <b>E</b> talk · touch joystick on mobile</div>
+  </div>
+  <div class="overlay" id="win">
+    <h1>🔔 十二铃归村 🔔</h1>
+    <h2>All twelve bells are home</h2>
+    <p id="winText"></p>
+    <button class="btn" id="againBtn">Walk the village again</button>
+  </div>
+</div>
+<script>
+'use strict';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+window.addEventListener('resize',resize);resize();
+
+/* ---------- world ---------- */
+const WORLD={w:2600,h:1700};
+const RIVER={x:1760,w:210};               // frozen river, vertical band
+const BRIDGE={y:760,h:110};               // plank bridge across it
+const houses=[
+ {x:260,y:240,w:250,h:190,c:'#7a4a35',roof:'#5d3a4a',name:'Bakery'},
+ {x:640,y:190,w:220,h:170,c:'#6b5636',roof:'#44506e',name:'Tea house'},
+ {x:1020,y:260,w:260,h:200,c:'#75503a',roof:'#6e3f3f',name:'Old Chen'},
+ {x:330,y:640,w:230,h:180,c:'#5f4a63',roof:'#3f4a6e',name:'Post office'},
+ {x:760,y:600,w:270,h:200,c:'#7a5a35',roof:'#5d3a4a',name:'Inn'},
+ {x:1180,y:660,w:230,h:180,c:'#63503a',roof:'#44506e',name:'Smithy'},
+ {x:480,y:1080,w:250,h:190,c:'#6e4638',roof:'#4a3f63',name:'School'},
+ {x:950,y:1120,w:230,h:180,c:'#755a3d',roof:'#6e3f3f',name:'Granny Wu'},
+ {x:1320,y:1060,w:240,h:190,c:'#5d5063',roof:'#3f4a6e',name:'Library'},
+ {x:2140,y:300,w:250,h:190,c:'#7a4a35',roof:'#44506e',name:'Woodcutter'},
+ {x:2200,y:900,w:260,h:200,c:'#6b5636',roof:'#6e3f3f',name:'Hunter lodge'},
+ {x:2060,y:1300,w:230,h:180,c:'#63503a',roof:'#5d3a4a',name:'Shrine keeper'},
+];
+const trees=[];let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+for(let i=0;i<150;i++){const x=60+rnd()*(WORLD.w-120),y=60+rnd()*(WORLD.h-120);
+  if(x>RIVER.x-70&&x<RIVER.x+RIVER.w+70)continue;
+  if(houses.some(h=>x>h.x-70&&x<h.x+h.w+70&&y>h.y-80&&y<h.y+h.h+70))continue;
+  if(Math.abs(y-815)<95||Math.abs(x-860)<95)continue;
+  trees.push({x,y,s:.75+rnd()*.7,ph:rnd()*6.28});}
+const lamps=[[560,520],[900,520],[1240,520],[560,950],[900,950],[1240,950],[1560,815],[2050,815],[860,300],[860,1400],[1500,420],[1500,1240],[2320,640],[2320,1180]];
+const stalls=[[1080,500],[1180,500],[1080,980],[1180,980]];
+const snowmen=[[700,900],[1450,620],[2240,760]];
+const bells=[[420,470],[760,430],[1150,520],[1520,330],[1620,1080],[860,880],[520,1330],[1080,1380],[1460,1400],[1865,300],[2280,560],[2360,1450]]
+  .map((p,i)=>({x:p[0],y:p[1],got:false,ph:i*1.3}));
+const villagers=[
+ {x:880,y:840,home:[880,840],name:'Granny Wu',coat:'#a04a5a',hat:'#e8dcc0',lines:[
+   'Zhixia, child. Twelve bells, mind — one for every month we got through.',
+   'I saw one glinting by the frozen river, north of the bridge.',
+   'Come back for ginger tea when the last bell rings.']},
+ {x:1120,y:560,home:[1120,560],name:'Baker Luo',coat:'#c07a35',hat:'#7a4a35',lines:[
+   'Buns are still warm if your hands get cold out there.',
+   'A bell rolled behind my stall this morning. Take it, it is yours.',
+   'Snow like this, the whole village smells of woodsmoke.']},
+ {x:1560,y:760,home:[1560,760],name:'Ferryman Bo',coat:'#3f6e7a',hat:'#2e3a4a',lines:[
+   'River is frozen solid. Cross by the bridge, or trust the ice — your call.',
+   'Two bells out on the east bank, near the woodcutter and the shrine.',
+   'Hear that? Ice sings at night when nobody walks on it.']},
+ {x:620,y:1240,home:[620,1240],name:'Teacher An',coat:'#5a6ea0',hat:'#e8dcc0',lines:[
+   'The children hid one bell by the school and will not say where. Look low.',
+   'Every bell you ring, a window in the village lights up. Watch.',
+   'You walk like you belong to this snow, Zhixia.']},
+ {x:2260,y:700,home:[2260,700],name:'Woodcutter Hai',coat:'#4a6e45',hat:'#5d3a2a',lines:[
+   'East bank is quiet. Pines, stars, and bells in the drifts.',
+   'One bell is south by the shrine keeper. Mind the deep snow.',
+   'Ring them all and I will chop you a whole winter of firewood.']},
+];
+villagers.forEach(v=>{v.tx=v.x;v.ty=v.y;v.wait=rnd()*3;v.line=0;v.met=false;v.dir=1;v.step=0;});
+
+/* ---------- state ---------- */
+const player={x:860,y:985,vx:0,vy:0,dir:1,step:0,moving:false};
+let started=false,won=false,startT=0,elapsed=0,bellCount=0,metCount=0;
+let cam={x:0,y:0},dialogue=null,nearVillager=null,toastT=0;
+const keys={},footprints=[],smoke=[],snow=[];
+for(let i=0;i<220;i++)snow.push({x:Math.random()*2000,y:Math.random()*1200,s:.6+Math.random()*2.2,v:22+Math.random()*46,ph:Math.random()*6.28});
+const litWindows=new Set();
+
+/* ---------- audio: tiny original bell synth ---------- */
+let AC=null;
+function chime(f,dur,vol){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);}
+function bellSound(n){chime(880*Math.pow(2,n/12),1.4,.16);chime(1320*Math.pow(2,n/12),1,.07);}
+
+/* ---------- input ---------- */
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();
+  if(e.key.toLowerCase()==='e'||e.key===' ')talk();});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joyVec={x:0,y:0};
+const joy=document.getElementById('joy'),knob=document.getElementById('knob');
+function joyMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}joyVec={x:dx,y:dy};
+  knob.style.transform=`translate(${dx*34}px,${dy*34}px)`;}
+joy.addEventListener('touchstart',e=>{e.preventDefault();joyMove(e.touches[0]);},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();joyMove(e.touches[0]);},{passive:false});
+joy.addEventListener('touchend',()=>{joyVec={x:0,y:0};knob.style.transform='';});
+document.getElementById('talkBtn').addEventListener('click',talk);
+document.getElementById('dialogue').addEventListener('click',talk);
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;toastT=2.6;}
+let crossedEast=false;
+function refreshQuest(){
+  const qb=document.getElementById('qBells'),qm=document.getElementById('qMeet'),qe=document.getElementById('qEast');
+  qb.textContent=`🔔 Silver bells — ${bellCount} / 12`;qb.className=bellCount>=12?'done':'';
+  qm.textContent=`💬 Villagers met — ${metCount} / ${villagers.length}`;qm.className=metCount>=villagers.length?'done':'';
+  if(player.x>RIVER.x+RIVER.w)crossedEast=true;
+  qe.className=crossedEast?'done':'';
+  // compass to nearest remaining bell
+  let nb=null,bd=1e12;
+  for(const b of bells)if(!b.got){const d=Math.hypot(b.x-player.x,b.y-player.y);if(d<bd){bd=d;nb=b;}}
+  const arrow=document.getElementById('compassArrow'),ct=document.getElementById('compassText');
+  if(nb){const ang=Math.atan2(nb.y-player.y,nb.x-player.x);
+    arrow.style.transform=`rotate(${ang}rad)`;
+    ct.textContent=`nearest bell · ${Math.round(bd/10)}m`;}
+  else{arrow.style.transform='rotate(-1.57rad)';ct.textContent='all bells home 🔔';}
+}
+function talk(){
+  if(!started||won)return;
+  if(dialogue){dialogue.idx++;
+    if(dialogue.idx>=dialogue.v.lines.length){dialogue=null;document.getElementById('dialogue').style.display='none';}
+    else document.getElementById('dtext').textContent=dialogue.v.lines[dialogue.idx];
+    return;}
+  if(nearVillager){const v=nearVillager;
+    if(!v.met){v.met=true;metCount++;}
+    dialogue={v,idx:0};
+    document.getElementById('dname').textContent=v.name;
+    document.getElementById('dtext').textContent=v.lines[0];
+    document.getElementById('dialogue').style.display='block';chime(660,.5,.05);}
+}
+
+/* ---------- collision ---------- */
+function blocked(x,y){
+  if(x<36||y<36||x>WORLD.w-36||y>WORLD.h-36)return true;
+  for(const h of houses)if(x>h.x-14&&x<h.x+h.w+14&&y>h.y+34&&y<h.y+h.h+16)return true;
+  for(const t of trees)if(Math.hypot(x-t.x,y-t.y)<20*t.s)return true;
+  const onBridge=y>BRIDGE.y&&y<BRIDGE.y+BRIDGE.h;
+  if(x>RIVER.x+8&&x<RIVER.x+RIVER.w-8&&!onBridge)return true;   // deep ice only via bridge
+  return false;
+}
+
+/* ---------- update ---------- */
+let last=performance.now(),footT=0;
+function update(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(started&&!won){
+    elapsed=(now-startT)/1000;
+    let dx=joyVec.x,dy=joyVec.y;
+    if(keys['a']||keys['arrowleft'])dx-=1;if(keys['d']||keys['arrowright'])dx+=1;
+    if(keys['w']||keys['arrowup'])dy-=1;if(keys['s']||keys['arrowdown'])dy+=1;
+    const m=Math.hypot(dx,dy),run=keys['shift']?1.65:1;
+    player.moving=m>.12&&!dialogue;
+    if(player.moving){dx/=Math.max(1,m);dy/=Math.max(1,m);
+      const sp=215*run,nx=player.x+dx*sp*dt,ny=player.y+dy*sp*dt;
+      if(!blocked(nx,player.y))player.x=nx;
+      if(!blocked(player.x,ny))player.y=ny;
+      if(dx)player.dir=dx>0?1:-1;
+      player.step+=dt*(run>1?13:9.5);
+      footT-=dt;if(footT<=0){footT=.16;footprints.push({x:player.x+(Math.random()*10-5),y:player.y+16,a:.5});
+        if(footprints.length>90)footprints.shift();}
+    }
+    // villagers wander near home
+    for(const v of villagers){
+      if(dialogue&&dialogue.v===v)continue;
+      v.wait-=dt;
+      if(v.wait<=0){v.tx=v.home[0]+(rnd()*220-110);v.ty=v.home[1]+(rnd()*160-80);v.wait=2.5+rnd()*4;}
+      const ddx=v.tx-v.x,ddy=v.ty-v.y,dd=Math.hypot(ddx,ddy);
+      if(dd>6&&!blocked(v.x+ddx/dd*46*dt,v.y+ddy/dd*46*dt)){
+        v.x+=ddx/dd*46*dt;v.y+=ddy/dd*46*dt;v.dir=ddx>0?1:-1;v.step+=dt*8;}
+    }
+    nearVillager=null;let best=86;
+    for(const v of villagers){const d=Math.hypot(v.x-player.x,v.y-player.y);if(d<best){best=d;nearVillager=v;}}
+    for(const b of bells)if(!b.got&&Math.hypot(b.x-player.x,b.y-player.y)<44){
+      b.got=true;bellCount++;bellSound(bellCount);
+      document.getElementById('bellPill').textContent=`🔔 ${bellCount} / 12`;
+      litWindows.add(bellCount-1);
+      toast(bellCount>=12?'🔔 The last bell rings — the village lights up!':`🔔 Silver bell ${bellCount} of 12 — a window lights up`);
+      if(bellCount>=12)winGame();
+    }
+    const mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60);
+    document.getElementById('timePill').textContent=`⏱ ${mm}:${String(ss).padStart(2,'0')}`;
+    refreshQuest();
+  }
+  if(toastT>0){toastT-=dt;if(toastT<=0)document.getElementById('toast').style.opacity=0;}
+  for(const f of footprints)f.a-=dt*.05;
+  // chimney smoke
+  if(Math.random()<.3){const h=houses[Math.floor(Math.random()*houses.length)];
+    smoke.push({x:h.x+h.w*.72,y:h.y-58,r:6,a:.32});}
+  for(const s of smoke){s.y-=26*dt;s.x+=9*dt;s.r+=13*dt;s.a-=dt*.09;}
+  for(let i=smoke.length-1;i>=0;i--)if(smoke[i].a<=0)smoke.splice(i,1);
+  cam.x=Math.max(0,Math.min(WORLD.w-W,player.x-W/2));
+  cam.y=Math.max(0,Math.min(WORLD.h-H,player.y-H/2));
+  if(WORLD.w<W)cam.x=(WORLD.w-W)/2;if(WORLD.h<H)cam.y=(WORLD.h-H)/2;
+  draw(now/1000,dt);
+  requestAnimationFrame(update);
+}
+function winGame(){won=true;
+  const mm=Math.floor(elapsed/60),ss=Math.floor(elapsed%60);
+  document.getElementById('winText').textContent=
+   `Zhixia brought all twelve silver bells home in ${mm}:${String(ss).padStart(2,'0')}, `+
+   `and met ${metCount} of the ${villagers.length} villagers still awake. `+
+   `Every window in the village is lit, and the snow keeps falling, gently.`;
+  setTimeout(()=>{document.getElementById('win').style.display='flex';
+    [0,4,7,12,16].forEach((n,i)=>setTimeout(()=>bellSound(n),i*180));},900);
+}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function glow(x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.29);ctx.fill();}
+
+function draw(t,dt){
+  ctx.fillStyle='#16283f';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(-cam.x,-cam.y);
+  // snow ground with drifts
+  const gg=ctx.createLinearGradient(0,0,0,WORLD.h);
+  gg.addColorStop(0,'#aebfd6');gg.addColorStop(.5,'#c3d2e4');gg.addColorStop(1,'#9fb4cf');
+  ctx.fillStyle=gg;ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  ctx.fillStyle='rgba(255,255,255,.35)';
+  for(let i=0;i<70;i++){const x=(i*373)%WORLD.w,y=(i*619)%WORLD.h;
+    ctx.beginPath();ctx.ellipse(x,y,90+(i%5)*36,20+(i%3)*9,0,0,6.29);ctx.fill();}
+  // paths
+  ctx.fillStyle='#8d9db4';
+  ctx.fillRect(0,772,WORLD.w,86);ctx.fillRect(818,0,86,WORLD.h);
+  ctx.fillStyle='rgba(255,255,255,.28)';
+  ctx.fillRect(0,772,WORLD.w,7);ctx.fillRect(0,851,WORLD.w,7);ctx.fillRect(818,0,7,WORLD.h);ctx.fillRect(897,0,7,WORLD.h);
+  // frozen river
+  const rg=ctx.createLinearGradient(RIVER.x,0,RIVER.x+RIVER.w,0);
+  rg.addColorStop(0,'#7fa8c8');rg.addColorStop(.5,'#b8d8ee');rg.addColorStop(1,'#7fa8c8');
+  ctx.fillStyle=rg;ctx.fillRect(RIVER.x,0,RIVER.w,WORLD.h);
+  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;
+  for(let i=0;i<26;i++){const y=(i*211)%WORLD.h;ctx.beginPath();
+    ctx.moveTo(RIVER.x+16,y);ctx.lineTo(RIVER.x+70+(i%4)*30,y+26);ctx.lineTo(RIVER.x+130+(i%3)*24,y+8);ctx.stroke();}
+  ctx.fillStyle='rgba(255,255,255,.5)';ctx.fillRect(RIVER.x-8,0,14,WORLD.h);ctx.fillRect(RIVER.x+RIVER.w-6,0,14,WORLD.h);
+  // bridge
+  ctx.fillStyle='#6e4f33';ctx.fillRect(RIVER.x-26,BRIDGE.y,RIVER.w+52,BRIDGE.h);
+  ctx.fillStyle='#86643f';
+  for(let x=RIVER.x-26;x<RIVER.x+RIVER.w+26;x+=34)ctx.fillRect(x,BRIDGE.y+4,28,BRIDGE.h-8);
+  ctx.fillStyle='#54391f';ctx.fillRect(RIVER.x-26,BRIDGE.y-8,RIVER.w+52,12);ctx.fillRect(RIVER.x-26,BRIDGE.y+BRIDGE.h-4,RIVER.w+52,12);
+  ctx.fillStyle='#fff';ctx.fillRect(RIVER.x-26,BRIDGE.y-12,RIVER.w+52,6);
+  // footprints
+  for(const f of footprints){ctx.fillStyle=`rgba(90,115,150,${Math.max(0,f.a)})`;
+    ctx.beginPath();ctx.ellipse(f.x,f.y,5,8,0,0,6.29);ctx.fill();}
+  // stalls & snowmen
+  for(const s of stalls)drawStall(s[0],s[1]);
+  for(const s of snowmen)drawSnowman(s[0],s[1]);
+  // depth-sorted: houses, trees, lamps, villagers, player
+  const ents=[];
+  houses.forEach((h,i)=>ents.push({y:h.y+h.h,f:()=>drawHouse(h,i)}));
+  trees.forEach(tr=>ents.push({y:tr.y+14,f:()=>drawTree(tr,t)}));
+  lamps.forEach(l=>ents.push({y:l[1],f:()=>drawLamp(l[0],l[1],t)}));
+  villagers.forEach(v=>ents.push({y:v.y+18,f:()=>drawVillager(v,t)}));
+  ents.push({y:player.y+18,f:()=>drawZhixia(t)});
+  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
+  // bells
+  for(const b of bells)if(!b.got)drawBell(b,t);
+  // smoke
+  for(const s of smoke){ctx.fillStyle=`rgba(235,240,248,${Math.max(0,s.a)})`;
+    ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill();}
+  // talk prompt
+  if(started&&nearVillager&&!dialogue){
+    const v=nearVillager,bob=Math.sin(t*4)*3;
+    ctx.fillStyle='rgba(12,24,44,.9)';rr(v.x-52,v.y-96+bob,104,30,15);ctx.fill();
+    ctx.strokeStyle='rgba(255,214,140,.8)';ctx.stroke();
+    ctx.fillStyle='#ffe9b8';ctx.font='15px Georgia';ctx.textAlign='center';
+    ctx.fillText('E · Talk',v.x,v.y-76+bob);
+  }
+  ctx.restore();
+  // night tint + vignette
+  ctx.fillStyle='rgba(16,34,68,.20)';ctx.fillRect(0,0,W,H);
+  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.42,W/2,H/2,Math.max(W,H)*.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(4,10,22,.52)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  // snowfall (screen space)
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  for(const s of snow){s.y+=s.v*dt;s.x+=Math.sin(t*1.4+s.ph)*18*dt;
+    if(s.y>H+6){s.y=-6;s.x=Math.random()*W;}if(s.x>W+6)s.x=-6;if(s.x<-6)s.x=W+6;
+    ctx.globalAlpha=.35+s.s*.28;ctx.beginPath();ctx.arc(s.x%(W+12),s.y,s.s,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  if(started)drawMinimap(t);
+}
+function drawMinimap(t){
+  const mw=196,mh=Math.round(mw*WORLD.h/WORLD.w),mx=W-mw-16,my=H-mh-16,sx=mw/WORLD.w,sy=mh/WORLD.h;
+  ctx.save();
+  ctx.fillStyle='rgba(10,22,40,.78)';rr(mx-7,my-7,mw+14,mh+14,14);ctx.fill();
+  ctx.strokeStyle='rgba(169,198,232,.5)';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.beginPath();rr(mx,my,mw,mh,9);ctx.clip();
+  ctx.fillStyle='#b9c9de';ctx.fillRect(mx,my,mw,mh);
+  ctx.fillStyle='#7fa8c8';ctx.fillRect(mx+RIVER.x*sx,my,RIVER.w*sx,mh);
+  ctx.fillStyle='#8d9db4';ctx.fillRect(mx,my+772*sy,mw,86*sy);ctx.fillRect(mx+818*sx,my,86*sx,mh);
+  ctx.fillStyle='#6e4f33';ctx.fillRect(mx+(RIVER.x-26)*sx,my+BRIDGE.y*sy,(RIVER.w+52)*sx,BRIDGE.h*sy);
+  ctx.fillStyle='#5d4630';
+  for(const h of houses)ctx.fillRect(mx+h.x*sx,my+h.y*sy,Math.max(3,h.w*sx),Math.max(3,h.h*sy));
+  ctx.fillStyle='#2f5a4a';
+  for(const tr of trees){ctx.beginPath();ctx.arc(mx+tr.x*sx,my+tr.y*sy,2.1,0,6.29);ctx.fill();}
+  for(const b of bells)if(!b.got){ctx.fillStyle='#f2c14e';
+    ctx.beginPath();ctx.arc(mx+b.x*sx,my+b.y*sy,3.4+Math.sin(t*4+b.ph)*1.1,0,6.29);ctx.fill();
+    ctx.strokeStyle='#8a5f16';ctx.lineWidth=1;ctx.stroke();}
+  ctx.fillStyle='#a04a5a';
+  for(const v of villagers){ctx.beginPath();ctx.arc(mx+v.x*sx,my+v.y*sy,3,0,6.29);ctx.fill();}
+  // player marker with pulse
+  const px=mx+player.x*sx,py=my+player.y*sy;
+  ctx.strokeStyle=`rgba(255,214,140,${.55+Math.sin(t*5)*.3})`;ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(px,py,8+Math.sin(t*5)*2,0,6.29);ctx.stroke();
+  ctx.fillStyle='#fff7e0';ctx.beginPath();ctx.arc(px,py,4.4,0,6.29);ctx.fill();
+  ctx.strokeStyle='#8fc3ee';ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle='rgba(216,230,247,.9)';ctx.font='11px Georgia';ctx.textAlign='left';
+  ctx.fillText('雪夜村庄 · map',mx-2,my-13);
+}
+function drawHouse(h,i){
+  ctx.fillStyle='rgba(70,95,135,.35)';ctx.beginPath();ctx.ellipse(h.x+h.w/2,h.y+h.h+12,h.w*.58,20,0,0,6.29);ctx.fill();
+  ctx.fillStyle=h.c;rr(h.x,h.y+44,h.w,h.h-44,6);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(h.x,h.y+h.h-26,h.w,26);
+  // roof with snow
+  ctx.fillStyle=h.roof;ctx.beginPath();
+  ctx.moveTo(h.x-22,h.y+58);ctx.lineTo(h.x+h.w/2,h.y-46);ctx.lineTo(h.x+h.w+22,h.y+58);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#f2f6fc';ctx.beginPath();
+  ctx.moveTo(h.x-22,h.y+58);ctx.lineTo(h.x+h.w/2,h.y-46);ctx.lineTo(h.x+h.w+22,h.y+58);
+  ctx.lineTo(h.x+h.w-8,h.y+58);ctx.lineTo(h.x+h.w/2,h.y-22);ctx.lineTo(h.x+8,h.y+58);ctx.closePath();ctx.fill();
+  // chimney
+  ctx.fillStyle='#6b4a3a';ctx.fillRect(h.x+h.w*.68,h.y-58,26,44);
+  ctx.fillStyle='#fff';ctx.fillRect(h.x+h.w*.68-3,h.y-64,32,9);
+  // door + windows (one lights per bell found)
+  ctx.fillStyle='#4a3220';rr(h.x+h.w/2-24,h.y+h.h-78,48,78,20);ctx.fill();
+  ctx.fillStyle='#ffd68c';ctx.beginPath();ctx.arc(h.x+h.w/2+14,h.y+h.h-40,4,0,6.29);ctx.fill();
+  const lit=litWindows.has(i)||i<2;
+  [[h.x+34,h.y+84],[h.x+h.w-82,h.y+84]].forEach((p,wi)=>{
+    const on=lit||wi===0;
+    if(on)glow(p[0]+24,p[1]+26,74,'rgba(255,196,96,.34)');
+    ctx.fillStyle=on?'#ffcf7d':'#33455e';rr(p[0],p[1],48,52,5);ctx.fill();
+    ctx.strokeStyle='#4a3220';ctx.lineWidth=4;ctx.strokeRect(p[0],p[1],48,52);
+    ctx.beginPath();ctx.moveTo(p[0]+24,p[1]);ctx.lineTo(p[0]+24,p[1]+52);
+    ctx.moveTo(p[0],p[1]+26);ctx.lineTo(p[0]+48,p[1]+26);ctx.stroke();});
+  ctx.fillStyle='rgba(255,247,224,.92)';ctx.font='15px Georgia';ctx.textAlign='center';
+  ctx.fillText(h.name,h.x+h.w/2,h.y+h.h+34);
+}
+function drawTree(tr,t){
+  const s=tr.s,sway=Math.sin(t*.9+tr.ph)*1.6;
+  ctx.fillStyle='rgba(70,95,135,.3)';ctx.beginPath();ctx.ellipse(tr.x,tr.y+8,30*s,9*s,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#4f3a26';ctx.fillRect(tr.x-5*s,tr.y-16*s,10*s,20*s);
+  const layers=[[46,0],[36,-40],[25,-76]];
+  layers.forEach((L,i)=>{const w=L[0]*s,y=tr.y+L[1]*s;
+    ctx.fillStyle=['#274a3e','#2f5a4a','#386a55'][i];ctx.beginPath();
+    ctx.moveTo(tr.x-w+sway*i*.4,y);ctx.lineTo(tr.x+sway*(i+1)*.5,y-56*s);ctx.lineTo(tr.x+w+sway*i*.4,y);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(244,248,253,.85)';ctx.beginPath();
+    ctx.moveTo(tr.x-w*.55+sway*i*.4,y-24*s);ctx.lineTo(tr.x+sway*(i+1)*.5,y-56*s);ctx.lineTo(tr.x+w*.55+sway*i*.4,y-24*s);
+    ctx.lineTo(tr.x+w*.3,y-24*s);ctx.lineTo(tr.x+sway*(i+1)*.5,y-42*s);ctx.lineTo(tr.x-w*.3,y-24*s);ctx.closePath();ctx.fill();});
+}
+function drawLamp(x,y,t){
+  glow(x,y-64,86,'rgba(255,200,105,.30)');
+  ctx.fillStyle='#2e3a4a';ctx.fillRect(x-3,y-64,6,66);
+  ctx.fillStyle='#ffd68c';ctx.beginPath();ctx.arc(x,y-70,10+Math.sin(t*7+x)*.8,0,6.29);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y-82,11,3.4,6.0);ctx.fill();
+}
+function drawStall(x,y){
+  ctx.fillStyle='rgba(70,95,135,.3)';ctx.beginPath();ctx.ellipse(x+40,y+58,58,13,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#7a5a38';ctx.fillRect(x,y+18,80,40);
+  ctx.fillStyle='#a04a5a';ctx.beginPath();ctx.moveTo(x-8,y+20);ctx.lineTo(x+40,y-24);ctx.lineTo(x+88,y+20);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#f2f6fc';ctx.beginPath();ctx.moveTo(x-8,y+20);ctx.lineTo(x+40,y-24);ctx.lineTo(x+88,y+20);
+  ctx.lineTo(x+74,y+20);ctx.lineTo(x+40,y-8);ctx.lineTo(x+6,y+20);ctx.closePath();ctx.fill();
+  ['#e8a94e','#c05a4a','#7aa05a'].forEach((c,i)=>{ctx.fillStyle=c;
+    ctx.beginPath();ctx.arc(x+18+i*22,y+34,8,0,6.29);ctx.fill();});
+}
+function drawSnowman(x,y){
+  ctx.fillStyle='rgba(70,95,135,.3)';ctx.beginPath();ctx.ellipse(x,y+34,34,9,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#f6f9fd';ctx.beginPath();ctx.arc(x,y+14,26,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.arc(x,y-22,18,0,6.29);ctx.fill();
+  ctx.fillStyle='#22304a';ctx.beginPath();ctx.arc(x-6,y-26,2.6,0,6.29);ctx.arc(x+6,y-26,2.6,0,6.29);ctx.fill();
+  ctx.fillStyle='#e07a35';ctx.beginPath();ctx.moveTo(x,y-20);ctx.lineTo(x+18,y-16);ctx.lineTo(x,y-13);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#5d4630';ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(x-22,y+6);ctx.lineTo(x-46,y-14);ctx.moveTo(x+22,y+6);ctx.lineTo(x+46,y-18);ctx.stroke();
+  ctx.fillStyle='#a04a5a';ctx.fillRect(x-14,y-8,28,8);
+}
+function drawBell(b,t){
+  const bobY=Math.sin(t*2.6+b.ph)*5;
+  glow(b.x,b.y+bobY,52,'rgba(255,214,120,.5)');
+  ctx.save();ctx.translate(b.x,b.y+bobY);
+  ctx.fillStyle='#f2c14e';ctx.beginPath();
+  ctx.moveTo(-13,10);ctx.quadraticCurveTo(-14,-12,0,-16);ctx.quadraticCurveTo(14,-12,13,10);
+  ctx.lineTo(17,15);ctx.lineTo(-17,15);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffe9a8';ctx.fillRect(-17,12,34,5);
+  ctx.fillStyle='#b97f22';ctx.beginPath();ctx.arc(0,20,5,0,6.29);ctx.fill();
+  ctx.strokeStyle='#8a5f16';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-19,5,0,6.29);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(-6,-6,3.4,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function drawPerson(x,y,dir,step,moving,coat,hat,skin){
+  const bob=moving?Math.abs(Math.sin(step))*3.4:Math.sin(step*.3)*.8;
+  ctx.fillStyle='rgba(70,95,135,.4)';ctx.beginPath();ctx.ellipse(x,y+20,20,7,0,0,6.29);ctx.fill();
+  const leg=moving?Math.sin(step)*10:0;
+  ctx.strokeStyle='#333f55';ctx.lineWidth=8;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x-6,y+2-bob);ctx.lineTo(x-6+leg,y+19);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+6,y+2-bob);ctx.lineTo(x+6-leg,y+19);ctx.stroke();
+  ctx.fillStyle=coat;rr(x-16,y-30-bob,32,38,13);ctx.fill();
+  ctx.strokeStyle=coat;ctx.lineWidth=9;
+  ctx.beginPath();ctx.moveTo(x-15,y-22-bob);ctx.lineTo(x-21,y-4-bob+(moving?-leg*.7:0));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+15,y-22-bob);ctx.lineTo(x+21,y-4-bob+(moving?leg*.7:0));ctx.stroke();
+  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x,y-42-bob,14,0,6.29);ctx.fill();
+  ctx.fillStyle=hat;ctx.beginPath();ctx.arc(x,y-48-bob,15,3.25,6.17);ctx.fill();
+  ctx.fillRect(x-16,y-50-bob,32,6);
+  ctx.fillStyle='#22304a';
+  ctx.beginPath();ctx.arc(x+dir*5-4,y-41-bob,1.9,0,6.29);ctx.arc(x+dir*5+5,y-41-bob,1.9,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(240,150,150,.55)';
+  ctx.beginPath();ctx.arc(x-8,y-36-bob,3.6,0,6.29);ctx.arc(x+9,y-36-bob,3.6,0,6.29);ctx.fill();
+}
+function drawVillager(v,t){
+  drawPerson(v.x,v.y,v.dir,v.step,Math.hypot(v.tx-v.x,v.ty-v.y)>6,v.coat,v.hat,'#f2c9a4');
+  ctx.fillStyle='rgba(255,247,224,.95)';ctx.font='14px Georgia';ctx.textAlign='center';
+  ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=5;
+  ctx.fillText(v.met?v.name:'? '+v.name,v.x,v.y-72);ctx.shadowBlur=0;
+}
+function drawZhixia(t){
+  const x=player.x,y=player.y,dir=player.dir,moving=player.moving;
+  const bob=moving?Math.abs(Math.sin(player.step))*3.6:Math.sin(t*2)*1;
+  glow(x,y-24,66,'rgba(255,220,150,.20)');
+  ctx.fillStyle='rgba(70,95,135,.42)';ctx.beginPath();ctx.ellipse(x,y+21,21,7,0,0,6.29);ctx.fill();
+  const leg=moving?Math.sin(player.step)*11:0;
+  ctx.strokeStyle='#4a5570';ctx.lineWidth=8;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x-6,y+2-bob);ctx.lineTo(x-6+leg,y+20);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+6,y+2-bob);ctx.lineTo(x+6-leg,y+20);ctx.stroke();
+  // long silver-white hair behind
+  ctx.fillStyle='#e9edf4';rr(x-17,y-58-bob,34,62,16);ctx.fill();
+  // coat (pale blue) + scarf
+  ctx.fillStyle='#7fa8d8';rr(x-16,y-30-bob,32,40,13);ctx.fill();
+  ctx.fillStyle='#a9c6e8';ctx.fillRect(x-16,y-14-bob,32,6);
+  ctx.strokeStyle='#7fa8d8';ctx.lineWidth=9;
+  ctx.beginPath();ctx.moveTo(x-15,y-22-bob);ctx.lineTo(x-22,y-3-bob+(moving?-leg*.7:0));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+15,y-22-bob);ctx.lineTo(x+22,y-3-bob+(moving?leg*.7:0));ctx.stroke();
+  // face
+  ctx.fillStyle='#f7d7bd';ctx.beginPath();ctx.arc(x,y-43-bob,14.5,0,6.29);ctx.fill();
+  ctx.fillStyle='#e9edf4';ctx.beginPath();ctx.arc(x,y-50-bob,15,3.3,6.1);ctx.fill();
+  // white cat ears
+  [[-11,-1],[11,1]].forEach(e=>{ctx.fillStyle='#f4f6fa';ctx.beginPath();
+    ctx.moveTo(x+e[0]-7,y-56-bob);ctx.lineTo(x+e[0]+e[1]*2,y-74-bob);ctx.lineTo(x+e[0]+8,y-54-bob);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#f2b8c6';ctx.beginPath();
+    ctx.moveTo(x+e[0]-3,y-57-bob);ctx.lineTo(x+e[0]+e[1]*2,y-68-bob);ctx.lineTo(x+e[0]+5,y-55-bob);ctx.closePath();ctx.fill();});
+  // light-blue ribbon + silver bell
+  ctx.fillStyle='#8fc3ee';
+  ctx.beginPath();ctx.ellipse(x+13,y-60-bob,9,5,-.6,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x+20,y-53-bob,8,4.6,.7,0,6.29);ctx.fill();
+  ctx.fillStyle='#e8ecf2';ctx.beginPath();ctx.arc(x,y-27-bob,5.4,0,6.29);ctx.fill();
+  ctx.strokeStyle='#9aa6b8';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y-27-bob,5.4,0,6.29);ctx.stroke();
+  ctx.fillStyle='#5a6a80';ctx.beginPath();ctx.arc(x,y-25-bob,1.7,0,6.29);ctx.fill();
+  // blue-gray eyes + blush
+  ctx.fillStyle='#4a5f78';
+  ctx.beginPath();ctx.arc(x+dir*4-4.5,y-42-bob,2.1,0,6.29);ctx.arc(x+dir*4+5.5,y-42-bob,2.1,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(240,150,150,.55)';
+  ctx.beginPath();ctx.arc(x-8.5,y-37-bob,3.8,0,6.29);ctx.arc(x+9.5,y-37-bob,3.8,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(255,247,224,.95)';ctx.font='14px Georgia';ctx.textAlign='center';
+  ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=5;
+  ctx.fillText('知夏 Zhixia',x,y-84-bob);ctx.shadowBlur=0;
+}
+
+/* ---------- start / scenes for screenshots ---------- */
+function begin(){if(started)return;started=true;startT=performance.now();
+  document.getElementById('start').style.display='none';
+  try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  toast('🔔 Find the twelve silver bells');}
+document.getElementById('startBtn').addEventListener('click',begin);
+document.getElementById('againBtn').addEventListener('click',()=>location.reload());
+const scene=new URLSearchParams(location.search).get('scene');
+if(scene){begin();document.getElementById('toast').style.opacity=0;
+  if(scene==='river'){player.x=1620;player.y=815;bellCount=5;}
+  if(scene==='dialogue'){player.x=880;player.y=935;nearVillager=villagers[0];talk();}
+  if(scene==='east'){player.x=2260;player.y=790;bellCount=9;}
+  if(scene==='win'){bells.forEach(b=>b.got=true);bellCount=12;metCount=5;elapsed=214;won=true;
+    document.getElementById('win').style.display='flex';
+    document.getElementById('winText').textContent=
+     'Zhixia brought all twelve silver bells home in 3:34, and met all 5 villagers still awake. Every window in the village is lit, and the snow keeps falling, gently.';}
+  bells.slice(0,bellCount).forEach((b,i)=>{b.got=true;litWindows.add(i);});
+  document.getElementById('bellPill').textContent=`🔔 ${bellCount} / 12`;
+  startT=performance.now()-(scene==='win'?214000:96000);
+  if(scene==='east'||scene==='win')crossedEast=true;
+  if(scene==='dialogue')metCount=1;
+  refreshQuest();
+}
+requestAnimationFrame(update);
+</script>
+</body>
+</html>
